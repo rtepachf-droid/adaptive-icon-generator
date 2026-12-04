@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de iconos adaptativos Android</title>
+<style>
+:root{--bg:#f2f6fc;--card:#fff;--tx:#111c2e;--mu:#556580;--ln:#d4deee;--ac:#1565d8;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0b111d;--card:#131c2d;--tx:#e7eefb;--mu:#9aabc7;--ln:#26344f;--ac:#6aa9ff;--on:#041633}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:0 0 10px}p{color:var(--mu);margin:4px 0 10px}
+section{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;margin:10px 0 4px}input[type=range],select,input[type=text],input[type=file]{width:100%}
+select,input[type=text]{padding:9px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--tx)}
+input[type=range],input[type=checkbox]{accent-color:var(--ac)}.chk{display:flex;gap:8px;align-items:center;font-weight:600}
+.grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}figure{margin:0;text-align:center;font-size:12px;color:var(--mu)}
+canvas{width:92px;height:92px;display:block}#editor{width:min(100%,300px);height:auto;aspect-ratio:1;margin:auto;border:1px solid var(--ln)}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:var(--ac);color:var(--on);font-weight:700;font-size:15px}
+button:disabled{opacity:.5}[hidden]{display:none!important}
+#home{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px;padding:18px 6px;border-radius:22px}#home figure{color:#fff;text-shadow:0 1px 3px #000;overflow:hidden}#home canvas{width:56px;height:56px;margin:0 auto 4px}.rs,.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}.rs{padding:8px;margin-top:12px;font-size:13px}.pk{margin:8px 0;text-align:left}.pk small{display:block;font-weight:400}
+.sl{display:flex;gap:8px;align-items:center}.trk{flex:1;touch-action:pan-y;padding:12px 0;cursor:ew-resize;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.trk input{display:block;pointer-events:none;margin:0}.sl button{width:40px;height:40px;padding:0;flex:none;touch-action:manipulation}.sl output{width:38px;text-align:right;font-size:13px;color:var(--mu);flex:none}
+.pick{background:none;color:inherit;border:2px solid transparent;border-radius:12px;padding:4px 0;width:calc(33.3% - 10px);font-weight:400}.pick[aria-pressed=true]{border-color:var(--ac);background:rgba(106,169,255,.16)}.pick figure canvas{margin:auto}
+button{position:relative;transition:transform .15s,box-shadow .2s,filter .2s;cursor:pointer;touch-action:manipulation}button:not(:disabled):hover{filter:brightness(1.12);box-shadow:0 4px 14px rgba(21,101,216,.35)}button:not(:disabled):active{transform:scale(.94)}
+.pk:not(.pick){border-radius:14px;padding:14px 16px}.pk:not(.alt){will-change:auto;background:linear-gradient(120deg,#1565d8,#4f46e5,#1565d8);background-size:200%;color:#fff;}
+.busy::after{content:"";position:absolute;right:14px;top:calc(50% - 9px);width:18px;height:18px;border:3px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+#go{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:auto;padding:13px 20px;border-radius:30px;background:#1565d8;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:5}main{padding-bottom:90px}#go:not(:disabled):hover{position:fixed}
+section{content-visibility:visible}#prev,#monoPrev{min-height:120px}.pick{animation:none}.pick[aria-pressed=true]{animation:pop .3s}
+@keyframes flow{to{background-position:200% 0}}@keyframes spin{to{transform:rotate(1turn)}}@keyframes bob{50%{translate:0 -5px}}@keyframes pop{50%{scale:1.1}}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+.pick{width:calc(25% - 11px);font-size:11px}.pick figure canvas{width:60px;height:60px}.pick figure{font-size:11px}
+</style></head><body><main>
+<h1>Icono adaptativo Android</h1><p>Fondo, primer plano, versión redonda y monocromo. Todo se procesa en tu dispositivo.</p>
+
+<section><h2>Vista de capas (108 dp)</h2><canvas id="editor" width="432" height="432"></canvas>
+<label class="chk"><input type="checkbox" id="guides"> Mostrar guías (no se descargan)</label><p>Círculo punteado: zona segura (66 dp). Cuadro: área visible (72 dp).</p></section>
+
+<section><h2>1. Primer plano</h2>
+<label for="fgFile">Tu logo (PNG transparente o SVG)</label><input type="file" id="fgFile" accept="image/*,.xml,.svg,.gif"><p id="fgInfo">Acepta PNG, JPG, WebP, SVG, GIF o XML (vector de Android).</p><div id="fgGif" hidden><label for="fgFrame">Cuadro del GIF</label><input type="range" id="fgFrame" min="0" value="0"></div>
+<label for="fgSrc">Forma del icono (si no subes imagen)</label><select id="fgSrc"><option value="text">Letras</option><option value="circle">Círculo</option><option value="ring">Anillo</option><option value="square">Cuadrado redondeado</option><option value="hex">Hexágono</option><option value="oct">Octágono</option><option value="tri">Triángulo</option><option value="diamond">Rombo</option><option value="star">Estrella</option><option value="spark">Destello</option><option value="heart">Corazón</option><option value="bolt">Rayo</option><option value="moon">Luna</option><option value="shield">Escudo</option><option value="crown">Corona</option><option value="play">Play</option><option value="flower">Flor</option><option value="drop2">Gota de agua</option><option value="plus">Cruz / más</option><option value="check">Palomita</option><option value="pent">Pentágono</option><option value="star6">Estrella de 6</option><option value="cookie">Galleta</option><option value="clover">Trébol</option><option value="leaf">Hoja</option><option value="arch">Arco</option><option value="burst">Sello</option></select><label for="txt">O escribe letras (si no subes imagen)</label><input type="text" id="txt" value="A" maxlength="3">
+<label for="fgColor">Color de letras o forma</label><input type="color" id="fgColor" value="#ffffff"><label for="scale">Tamaño</label><input type="range" id="scale" min="10" max="200" value="55"><p></p><button type="button" id="fill">Llenar todo el recuadro</button><p>100 llena el icono visible; 150 llena las 108 dp completas. Lo que salga del recuadro se recorta.</p><label for="ox">Horizontal</label><input type="range" id="ox" min="-50" max="50" value="0"><label for="oy">Vertical</label><input type="range" id="oy" min="-50" max="50" value="0"></section>
+
+<section><h2>Efectos del icono</h2><label for="fx">Efecto</label><select id="fx"><option value="">Sin efecto</option><option value="shadow">Sombra suave</option><option value="long">Sombra larga</option><option value="glow">Brillo (glow)</option><option value="neon">Neón</option><option value="outline">Contorno</option><option value="3d">Relieve 3D</option><option value="double">Doble contorno</option><option value="hollow">Solo contorno</option><option value="gloss">Brillo de cristal</option><option value="rainbow">Arcoíris</option><option value="glitch">Glitch</option><option value="echo">Eco</option><option value="pixel">Pixelado</option><option value="stripes">Rayado</option><option value="sticker">Calcomanía</option></select><label for="fxc">Color del efecto</label><input type="color" id="fxc" value="#000000"><label for="fxa">Intensidad</label><input type="range" id="fxa" min="5" max="100" value="50"><label class="chk"><input type="checkbox" id="grad"> Icono con degradado</label><label for="g2">Segundo color del icono</label><input type="color" id="g2" value="#ffd166"><label for="rot">Rotación</label><input type="range" id="rot" min="-180" max="180" value="0"><label for="op">Opacidad</label><input type="range" id="op" min="10" max="100" value="100"><label for="deco">Decoración detrás del icono</label><select id="deco"><option value="">Ninguna</option><option value="circle">Placa circular</option><option value="ring">Aro</option><option value="square">Placa cuadrada</option><option value="hex">Placa hexagonal</option><option value="shield">Escudo</option><option value="flower">Flor</option><option value="spark">Destellos</option></select><label for="dc">Color de la decoración</label><input type="color" id="dc" value="#0a2a66"></section>
+
+<section><h2>2. Fondo</h2>
+<label for="bgType">Tipo</label><select id="bgType"><option value="solid">Color sólido</option><option value="grad">Degradado diagonal</option><option value="vert">Degradado vertical</option><option value="radial">Degradado radial</option><option value="split">Dos colores</option><option value="img">Imagen</option></select><label for="bg1">Color 1</label><input type="color" id="bg1" value="#1565d8"><label for="bg2">Color 2</label><input type="color" id="bg2" value="#0a2a66">
+<label for="preset">Fondos listos</label><select id="preset"><option value="">Personalizado</option><option value="#ff7a59,#8a2387">Atardecer</option><option value="#36d1dc,#1b3a8f">Océano</option><option value="#a8e063,#14532d">Bosque</option><option value="#2b2d42,#05060a">Noche</option><option value="#ffd6e8,#b5c7ff">Pastel</option><option value="#f7b733,#c0392b">Fuego</option><option value="#434343,#000000">Carbón</option><option value="#00f5a0,#7b2ff7">Aurora</option><option value="#ffffff,#cfd4da">Blanco</option></select><label for="pat">Decoración del fondo</label><select id="pat"><option value="">Ninguna</option><option value="dots">Puntos</option><option value="stripes">Rayas</option><option value="grid">Cuadrícula</option><option value="rays">Rayos de sol</option><option value="rings">Anillos</option><option value="waves">Ondas</option><option value="bubbles">Burbujas</option><option value="confetti">Confeti</option><option value="checker">Ajedrez</option><option value="gloss">Reflejo brillante</option><option value="hearts">Corazones</option><option value="stars">Estrellas</option><option value="hexes">Panal</option><option value="spiral">Espiral</option><option value="blobs">Manchas de color</option></select><label for="pc">Color de la decoración</label><input type="color" id="pc" value="#ffffff"><label for="pa">Visibilidad de la decoración</label><input type="range" id="pa" min="5" max="100" value="25"><label for="dim">Oscurecer</label><input type="range" id="dim" min="0" max="90" value="0"><label for="hue">Cambio de color (tono)</label><input type="range" id="hue" min="-180" max="180" value="0"><label for="sat">Saturación</label><input type="range" id="sat" min="0" max="200" value="100"><label for="vig">Viñeta (bordes oscuros)</label><input type="range" id="vig" min="0" max="100" value="0"><label for="bgFile">Imagen de fondo</label><input type="file" id="bgFile" accept="image/*,.xml,.svg,.gif"><p id="bgInfo">Imagen, SVG, GIF o XML vector.</p><div id="bgGif" hidden><label for="bgFrame">Cuadro del GIF</label><input type="range" id="bgFrame" min="0" value="0"></div></section>
+
+<section><h2>3. Forma y redondo</h2><label for="launch">Forma del launcher original (PNG clásico)</label><select id="launch"><option value="round">Redondeado</option><option value="circle">Círculo</option><option value="squircle">Squircle</option><option value="square">Cuadrado</option><option value="drop">Gota abajo derecha</option><option value="hex">Hexágono</option><option value="oct">Octágono</option><option value="shield">Escudo</option><option value="flower">Flor</option><option value="soft">Muy redondeado</option><option value="drop-tl">Gota arriba izquierda</option><option value="drop-tr">Gota arriba derecha</option><option value="drop-bl">Gota abajo izquierda</option><option value="pent">Pentágono</option><option value="diamond">Rombo</option><option value="heart">Corazón</option><option value="star6">Estrella de 6</option><option value="cookie">Galleta</option><option value="clover">Trébol</option><option value="leaf">Hoja</option><option value="arch">Arco</option><option value="burst">Sello</option></select><p>En Android 8 o superior, cada teléfono recorta el icono adaptativo con su propia forma. Tu elección se aplica a ic_launcher.png, la web y la carpeta forma/.</p>
+<label class="chk"><input type="checkbox" id="round" checked> Incluir ic_launcher_round</label></section>
+
+<section><h2>4. Icono oscuro</h2><label class="chk"><input type="checkbox" id="dark" checked> Incluir versión oscura</label><label for="dbg">Fondo oscuro</label><input type="color" id="dbg" value="#0b1426"><label for="dfg">Primer plano oscuro</label><select id="dfg"><option value="">Colores originales</option><option value="tint">Teñir de un color</option></select><label for="dtint">Color del tinte</label><input type="color" id="dtint" value="#8fc2ff"></section>
+
+<section><h2>5. Monocromo (iconos temáticos, Android 13+)</h2>
+<label class="chk"><input type="checkbox" id="mono" checked> Quiero icono monocromo</label>
+<div id="monoOpts">
+<label for="shape">¿Qué forma va a tener?</label><select id="shape"><option value="fg">La silueta de mi primer plano</option><option value="lumL">Solo las partes claras del primer plano</option><option value="lumD">Solo las partes oscuras del primer plano</option><option value="file">Otra imagen (PNG transparente)</option><option value="circle">Círculo</option><option value="ring">Anillo</option><option value="square">Cuadrado redondeado</option><option value="hex">Hexágono</option><option value="oct">Octágono</option><option value="tri">Triángulo</option><option value="diamond">Rombo</option><option value="star">Estrella</option><option value="spark">Destello</option><option value="heart">Corazón</option><option value="bolt">Rayo</option><option value="moon">Luna</option><option value="shield">Escudo</option><option value="crown">Corona</option><option value="play">Play</option><option value="flower">Flor</option><option value="drop2">Gota de agua</option><option value="plus">Cruz / más</option><option value="check">Palomita</option><option value="pent">Pentágono</option><option value="star6">Estrella de 6</option><option value="cookie">Galleta</option><option value="clover">Trébol</option><option value="leaf">Hoja</option><option value="arch">Arco</option><option value="burst">Sello</option><option value="text">Letras</option></select>
+<label for="monoFile">Imagen para monocromo</label><input type="file" id="monoFile" accept="image/*,.xml,.svg,.gif"><p id="monoInfo"></p><div id="monoGif" hidden><label for="monoFrame">Cuadro del GIF</label><input type="range" id="monoFrame" min="0" value="0"></div>
+<label class="chk"><input type="checkbox" id="mkeep" checked> Usar los colores de mi imagen subida</label><p>Desmárcalo para pintarla con el color del monocromo. En los iconos temáticos, Android e iOS siempre le ponen su propio color.</p><label for="mtxt">Letras para monocromo</label><input type="text" id="mtxt" value="A" maxlength="3">
+<label for="mscale">Tamaño del monocromo</label><input type="range" id="mscale" min="10" max="200" value="55">
+<label for="th">Umbral claro/oscuro</label><input type="range" id="th" min="1" max="254" value="128">
+<label for="mfx">Efecto del monocromo</label><select id="mfx"><option value="">Sin efecto</option><option value="outline">Contorno grueso</option><option value="line">Solo línea</option><option value="shadow">Sombra larga suave</option><option value="glow">Brillo suave</option><option value="ring">Con aro</option><option value="cut">Recortado en círculo</option><option value="stripes">Rayado</option></select><label for="mfa">Intensidad del efecto</label><input type="range" id="mfa" min="5" max="100" value="50"><label for="mrot">Rotación del monocromo</label><input type="range" id="mrot" min="-180" max="180" value="0"><label for="theme">Color del monocromo</label><select id="theme"><option value="#ffffff,#000000">Negro sobre blanco</option><option value="#000000,#ffffff">Blanco sobre negro</option><option value="#d9d9d9,#2b2b2b">Gris claro</option><option value="#2b2b2b,#d9d9d9">Gris oscuro</option><option value="#d3e8d3,#0f3d24">Verde claro</option><option value="#d7e3ff,#0a2f66">Azul claro</option><option value="#ffd9e2,#5c1130">Rosa claro</option><option value="#0f2418,#b5e3c4">Verde oscuro</option><option value="#0b1a33,#a9c7ff">Azul oscuro</option><option value="#23123d,#d9c2ff">Violeta oscuro</option><option value="#3a0d12,#ffb3b8">Vino</option><option value="#2d1b0e,#ffcf9e">Café</option><option value="custom">Personalizado</option></select><label for="mbg">Fondo personalizado</label><input type="color" id="mbg" value="#111111"><label for="mfg">Icono personalizado</label><input type="color" id="mfg" value="#ffffff"><p>Android e iOS aplican sus propios colores al monocromo; estos se guardan en tus PNG de muestra.</p>
+</div></section>
+
+<section><h2>Así se ve entre otras apps</h2><label for="hmode">Modo del teléfono</label><select id="hmode"><option value="orig">Normal</option><option value="dark">Oscuro</option><option value="mono">Iconos temáticos (monocromo)</option></select><label for="hname">Nombre de tu app</label><input type="text" id="hname" value="Mi app" maxlength="14"><p></p><div id="home"></div><p>Simulación: las otras apps son inventadas.</p></section>
+<section><h2>Capas: launcher, fondo e icono</h2><div class="grid" id="layers"></div></section>
+<section><h2>Tu icono: comparación</h2><div class="grid" id="cmp"></div></section>
+<section><h2>Elige la forma de tu icono original</h2><p>Toca una forma: con ella se descarga el launcher original. <b id="chosen"></b></p><div class="grid" id="prev"></div></section>
+<section id="monoPrevBox"><h2>Vista previa monocromo</h2><p>También puedes elegir la forma tocando aquí.</p><div class="grid" id="monoPrev"></div></section>
+
+<section id="descargas"><h2>⬇ Descargar ZIP</h2>
+<label class="chk"><input type="checkbox" id="x5" checked> Iconos principales a 1024 px (hasta 5)</label>
+<label class="chk"><input type="checkbox" id="xA" checked> Android (5 iconos en 5 densidades)</label>
+<label class="chk"><input type="checkbox" id="xP" checked> Google Play</label>
+<label class="chk"><input type="checkbox" id="xI" checked> iOS (Xcode)</label>
+<label class="chk"><input type="checkbox" id="xW" checked> Web / HTML</label>
+<label class="chk"><input type="checkbox" id="xO" checked> Otros formatos y resoluciones (JPG, WebP, ICO, PNG)</label>
+<p>Elige un paquete (incluye las plataformas marcadas arriba):</p>
+<button class="pk alt" data-p="a" disabled>1. Básico<small>Fondo, icono con fondo e icono sin fondo</small></button>
+<button class="pk alt" data-p="b" disabled>2. Monocromo<small>Fondo, icono y monocromo</small></button>
+<button class="pk alt" data-p="c" disabled>3. Redondo<small>Icono con fondo, sin fondo y redondeado</small></button>
+<button class="pk" data-p="d" disabled>4. Completo: los cinco<small>Original, sin fondo, con fondo, monocromo y redondo</small></button>
+<button type="button" class="rs" id="all">Restablecer todo</button><p id="msg" role="status"></p>
+<p><b>iconos-principales/</b>: original, sin fondo, con fondo, monocromo y redondo (los dos últimos si están activados), más el fondo solo en extras/.</p><p><b>android/app/</b> se copia sobre la carpeta app/ de tu proyecto; los XML ya vienen configurados (lee LEEME.txt). <b>ios/AppIcon.appiconset</b> va dentro de Assets.xcassets. <b>google-play/</b> se sube a Play Console. <b>web/</b> trae favicons, manifest y el código para tu página.</p></section>
+</main>
+<button type="button" id="go">⬇ Descargar</button>
+<script>
+const $=id=>document.getElementById(id),imgs={};
+const mk=n=>{const c=document.createElement('canvas');c.width=c.height=n;return c};
+const loadImg=blob=>new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>ok(i);i.onerror=no;i.src=u});
+function trim(i){const w=i.width||1024,h=i.height||1024,k=Math.min(1,2048/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let a=c.width,b=c.height,d=-1,e=-1;
+ for(let y=0;y<c.height;y++)for(let q=0;q<c.width;q++)if(p[(y*c.width+q)*4+3]>8){if(q<a)a=q;if(q>d)d=q;if(y<b)b=y;e=y}
+ if(d<0)return c;const o=document.createElement('canvas');o.width=d-a+1;o.height=e-b+1;o.getContext('2d').drawImage(c,-a,-b);return o}
+// si la imagen no tiene transparencia, quita el color de la esquina para obtener la silueta
+const cuts=new WeakMap();function cut(i){if(cuts.has(i))return cuts.get(i);const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data;let clear=0;for(let k=3;k<p.length;k+=4)if(p[k]<250)clear++;
+ if(clear<p.length/4*.01){const b=[p[0],p[1],p[2]];let left=0;for(let k=0;k<p.length;k+=4){const q=Math.hypot(p[k]-b[0],p[k+1]-b[1],p[k+2]-b[2]);p[k+3]=Math.max(0,Math.min(255,(q-24)*6));if(p[k+3]>128)left++}if(left)x.putImageData(d,0,0)}cuts.set(i,c);return c}
+function vectorToSvg(t){const d=new DOMParser().parseFromString(t,'application/xml'),v=d.documentElement;if(v.nodeName!=='vector')throw Error('El XML no es un <vector> de Android.');
+ const A=(e,n)=>e.getAttribute('android:'+n),esc=q=>String(q).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');let skipped=0,id=0;
+ const col=c=>{if(!c)return['none',1];if(c[0]!=='#'){skipped++;return['#000',1]}let h=c.slice(1),a=1;if(h.length===4){a=parseInt(h[0]+h[0],16)/255;h=h.slice(1)}if(h.length===8){a=parseInt(h.slice(0,2),16)/255;h=h.slice(2)}return['#'+h,a]};
+ const walk=e=>[...e.children].map(c=>{if(c.nodeName==='group'){const n=(k,q)=>+(A(c,k)??q),px=n('pivotX',0),py=n('pivotY',0);return`<g transform="translate(${n('translateX',0)+px} ${n('translateY',0)+py}) rotate(${n('rotation',0)}) scale(${n('scaleX',1)} ${n('scaleY',1)}) translate(${-px} ${-py})">${walk(c)}</g>`}
+  if(c.nodeName==='clip-path'){skipped++;return''}if(c.nodeName!=='path')return'';if(c.children.length)skipped++;
+  const g=c.querySelector('item');let [f,fa]=col(A(c,'fillColor')||(g&&A(g,'color')));const [k,ka]=col(A(c,'strokeColor'));
+  return`<path d="${esc(A(c,'pathData'))}" fill="${f}" fill-opacity="${fa*(A(c,'fillAlpha')??1)}" fill-rule="${A(c,'fillType')==='evenOdd'?'evenodd':'nonzero'}" stroke="${k}" stroke-opacity="${ka*(A(c,'strokeAlpha')??1)}" stroke-width="${esc(A(c,'strokeWidth')??0)}" stroke-linecap="${esc(A(c,'strokeLineCap')||'butt')}" stroke-linejoin="${esc(A(c,'strokeLineJoin')||'miter')}"/>`}).join('');
+ const w=+A(v,'viewportWidth'),h=+A(v,'viewportHeight'),body=walk(v),k=2048/Math.max(w,h);
+ return{skipped,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${w*k}" height="${h*k}" viewBox="0 0 ${w} ${h}">${body}</svg>`}}
+for(const k of ['fg','bg','mono']){let dec,seq=0;
+ const frame=async n=>{const {image}=await dec.decode({frameIndex:n}),c=document.createElement('canvas');c.width=image.displayWidth;c.height=image.displayHeight;c.getContext('2d').drawImage(image,0,0);image.close();imgs[k]=k==='bg'?c:trim(c);draw()};
+ $(k+'Frame').addEventListener('input',e=>frame(+e.target.value).catch(()=>{}));
+ $(k+'File').onchange=async e=>{const f=e.target.files[0],info=$(k+'Info'),me=++seq;$(k+'Gif').hidden=true;delete imgs[k];info.textContent='';if(!f)return draw();
+  try{let note='',img;if(/\.xml$/i.test(f.name)){const v=vectorToSvg(await f.text());img=await loadImg(new Blob([v.svg],{type:'image/svg+xml'}));if(v.skipped)note='Aviso: degradados, recortes o colores @/? del XML se simplificaron. Revisa la vista previa.'}
+   else{img=await loadImg(f);if(!/svg|gif/.test(f.type)&&Math.max(img.width,img.height)<1024)note=`Aviso: mide ${img.width}×${img.height}. Usa 1024 px o más para máxima calidad.`}
+   if(me!==seq)return;imgs[k]=k==='bg'?img:trim(img);if(k==='fg'){$('deco').value='';$('ox').value=$('oy').value=0}
+   if(f.type==='image/gif'){note='Los iconos son estáticos: se usa un solo cuadro del GIF.';if(window.ImageDecoder){dec=new ImageDecoder({data:await f.arrayBuffer(),type:f.type});await dec.tracks.ready;await dec.completed;const s=$(k+'Frame');s.max=dec.tracks.selectedTrack.frameCount-1;s.value=0;$(k+'Gif').hidden=false;await frame(0)}}
+   info.textContent=note;if(k==='bg')$('bgType').value='img';if(k==='mono'){$('shape').value='file';$('mono').checked=true;$('mkeep').checked=true}draw()}
+  catch(x){info.textContent=x.message||'No se pudo leer el archivo.';draw()}}}
+function shp(x,s){const wav=(k,m,e)=>{for(let i=0;i<=240;i++){const a=i/240*2*Math.PI,q=1-e+e*Math.cos(k*a);x.lineTo(q*Math.cos(a+m),q*Math.sin(a+m))}x.closePath()};
+ if(s==='cookie')return wav(12,0,.05);if(s==='clover')return wav(4,Math.PI/4,.2);if(s==='burst')return wav(20,0,.08);
+ if(s==='pent'||s==='star6'){const k=s==='pent'?5:12;for(let i=0;i<k;i++){const a=i*2*Math.PI/k-Math.PI/2,q=s==='star6'&&i%2?.65:1;x.lineTo(q*Math.cos(a),q*Math.sin(a))}x.closePath();return}
+ if(s==='leaf'){x.roundRect(-1,-1,2,2,[1,.15,1,.15]);return}if(s==='arch'){x.roundRect(-1,-1,2,2,[1,1,.2,.2]);return}const P=a=>{a.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath()},ngon=(k,q=1,o=0)=>P([...Array(k)].map((_,i)=>{const a=i*2*Math.PI/k-Math.PI/2+o,m=i%2?q:1;return[m*Math.cos(a),m*Math.sin(a)]}));
+ if(s==='circle'||s==='ring'){x.moveTo(1,0);x.arc(0,0,1,0,2*Math.PI);if(s==='ring'){x.moveTo(.68,0);x.arc(0,0,.68,0,2*Math.PI,true)}}
+ else if(s==='square')x.roundRect(-.9,-.9,1.8,1.8,.4);else if(s==='hex')ngon(6);else if(s==='oct')ngon(8,1,Math.PI/8);else if(s==='tri')ngon(3);else if(s==='diamond')ngon(4);else if(s==='star')ngon(10,.45);else if(s==='spark')ngon(8,.28);
+ else if(s==='bolt')P([[.2,-1],[-.6,.15],[-.05,.15],[-.2,1],[.65,-.2],[.08,-.2]]);
+ else if(s==='crown')P([[-1,-.55],[-.45,0],[0,-.8],[.45,0],[1,-.55],[.75,.7],[-.75,.7]]);
+ else if(s==='play')P([[-.6,-.9],[.95,0],[-.6,.9]]);
+ else if(s==='plus')P([[-.3,-1],[.3,-1],[.3,-.3],[1,-.3],[1,.3],[.3,.3],[.3,1],[-.3,1],[-.3,.3],[-1,.3],[-1,-.3],[-.3,-.3]]);
+ else if(s==='check')P([[-1,.05],[-.65,-.3],[-.3,.05],[.65,-.85],[1,-.5],[-.3,.8]]);
+ else if(s==='moon'){x.moveTo(.5,-.85);x.bezierCurveTo(-1.5,-1.5,-1.5,1.5,.5,.85);x.bezierCurveTo(-.45,.5,-.45,-.5,.5,-.85)}
+ else if(s==='shield'){x.moveTo(0,-1);x.lineTo(.9,-.65);x.bezierCurveTo(.9,.25,.55,.75,0,1);x.bezierCurveTo(-.55,.75,-.9,.25,-.9,-.65);x.closePath()}
+ else if(s==='drop2'){x.moveTo(0,-1);x.bezierCurveTo(.2,-.6,.75,-.1,.75,.3);x.arc(0,.3,.75,0,Math.PI);x.bezierCurveTo(-.75,-.1,-.2,-.6,0,-1)}
+ else if(s==='flower'){for(let i=0;i<=180;i++){const a=i/180*2*Math.PI,q=.86+.14*Math.cos(8*a);x.lineTo(q*Math.cos(a),q*Math.sin(a))}x.closePath()}
+ else{x.moveTo(0,.9);x.bezierCurveTo(-1.6,-.1,-.8,-1.3,0,-.45);x.bezierCurveTo(.8,-1.3,1.6,-.1,0,.9)}}
+function shape(x,n,s,color,sc){const r=n*sc/100*(72/108)/2;x.save();x.translate(n/2+n*$('ox').value/100,n/2+n*$('oy').value/100);x.scale(r,r);x.beginPath();shp(x,s);x.fillStyle=color;x.fill();x.restore()}
+function place(x,n,img,text,color,sc){const s=n*sc/100*(72/108),cx=n/2+n*$('ox').value/100,cy=n/2+n*$('oy').value/100;
+ if(img){const w=img.width||512,h=img.height||512,r=s/Math.max(w,h);x.drawImage(img,cx-w*r/2,cy-h*r/2,w*r,h*r)}
+ else{x.fillStyle=color;x.textAlign='center';x.textBaseline='alphabetic';let f=s;x.font=`800 ${f}px system-ui,sans-serif`;const w=x.measureText(text).width;if(w>s){f*=s/w;x.font=`800 ${f}px system-ui,sans-serif`}const m=x.measureText(text);x.fillText(text,cx,cy+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)}}
+function baseFg(n){const c=mk(n),x=c.getContext('2d'),src=$('fgSrc').value;if(!imgs.fg&&src!=='text')shape(x,n,src,$('fgColor').value,+$('scale').value);else place(x,n,imgs.fg,$('txt').value,$('fgColor').value,+$('scale').value);return c}
+function tintC(c,color){const t=mk(c.width),x=t.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,t.width,t.width);return t}
+function fgL(n){let art=baseFg(n);if($('grad').checked){const x=art.getContext('2d'),g=x.createLinearGradient(n*.3,n*.3,n*.7,n*.7);g.addColorStop(0,$('fgColor').value);g.addColorStop(1,$('g2').value);x.globalCompositeOperation='source-in';x.fillStyle=g;x.fillRect(0,0,n,n)}
+ const rt=mk(n),y=rt.getContext('2d');y.translate(n/2,n/2);y.rotate($('rot').value*Math.PI/180);y.drawImage(art,-n/2,-n/2);art=rt;
+ const c=mk(n),x=c.getContext('2d'),d=$('deco').value,fx=$('fx').value,col=$('fxc').value,a=$('fxa').value/100;
+ if(d==='spark'){for(const [px,py,r] of [[.34,.34,.045],[.68,.38,.03],[.64,.68,.05],[.33,.64,.025]]){x.save();x.translate(n*px,n*py);x.scale(n*r,n*r);x.beginPath();shp(x,'spark');x.fillStyle=$('dc').value;x.fill();x.restore()}}else if(d)shape(x,n,d,$('dc').value,88);
+ x.globalAlpha=$('op').value/100;
+ if(fx==='long'){const t=tintC(art,col),m=Math.round(n*.25*a);x.save();x.globalAlpha*=.35;const u=mk(n),z=u.getContext('2d');for(let i=m;i>0;i-=1)z.drawImage(t,i,i);x.drawImage(u,0,0);x.restore()}
+ if(fx==='3d'){const t=tintC(art,col),m=n*.04*a;for(let i=m;i>0;i-=Math.max(.5,n/430))x.drawImage(t,i*.5,i)}
+ if(fx==='outline'){const t=tintC(art,col),m=n*.025*a;for(let i=0;i<32;i++){const q=i*Math.PI/16;x.drawImage(t,m*Math.cos(q),m*Math.sin(q))}}
+ if(fx==='shadow'||fx==='glow'||fx==='neon'){x.save();x.shadowColor=col;x.shadowBlur=n*.12*a;if(fx==='shadow')x.shadowOffsetY=n*.04*a;for(let i=0;i<(fx==='neon'?4:fx==='glow'?2:1);i++)x.drawImage(art,0,0);x.restore()}
+ const ring=(im,m)=>{for(let i=0;i<32;i++){const q=i*Math.PI/16;x.drawImage(im,m*Math.cos(q),m*Math.sin(q))}};
+ if(fx==='double'){ring(tintC(art,col),n*.04*a);ring(tintC(art,'#ffffff'),n*.02*a)}
+ if(fx==='sticker'){x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=n*.03;x.shadowOffsetY=n*.015;ring(tintC(art,'#ffffff'),n*.035*a);x.restore()}
+ if(fx==='glitch'){x.drawImage(tintC(art,'#ff2d55'),-n*.03*a,0);x.drawImage(tintC(art,'#00e5ff'),n*.03*a,0)}
+ if(fx==='echo')for(let i=3;i>0;i--){const k=1+i*.18*a;x.save();x.globalAlpha*=.4/i;x.drawImage(art,n*(1-k)/2,n*(1-k)/2,n*k,n*k);x.restore()}
+ if(fx==='hollow'){ring(tintC(art,col),n*.02*a);x.globalCompositeOperation='destination-out';x.drawImage(art,0,0);x.globalCompositeOperation='source-over';return c}
+ if(fx==='pixel'){const m=Math.round(110-80*a),q=mk(m);q.getContext('2d').drawImage(art,0,0,m,m);x.imageSmoothingEnabled=false;x.drawImage(q,0,0,n,n);return c}
+ if(fx==='gloss'||fx==='rainbow'||fx==='stripes'){const q=mk(n),z=q.getContext('2d');z.drawImage(art,0,0);z.globalCompositeOperation='source-atop';
+  if(fx==='rainbow'){const g=z.createLinearGradient(n*.3,n*.3,n*.7,n*.7);['#ff4d4d','#ffb000','#ffe600','#33cc66','#2d8cff','#a64dff'].forEach((v,i)=>g.addColorStop(i/5,v));z.globalAlpha=Math.min(1,a*1.5);z.fillStyle=g;z.fillRect(0,0,n,n)}
+  if(fx==='gloss'){z.globalAlpha=a*.8;z.fillStyle='#fff';z.beginPath();z.ellipse(n/2,n*.28,n*.5,n*.2,-.2,0,7);z.fill()}
+  if(fx==='stripes'){z.fillStyle=col;z.globalAlpha=a;for(let i=0;i<n;i+=n/24)z.fillRect(0,i,n,n/54)}art=q}
+ x.drawImage(art,0,0);return c}
+function pattern(x,n){const p=$('pat').value;if(!p)return;const u=n/12;x.save();x.globalAlpha=$('pa').value/100;x.fillStyle=x.strokeStyle=$('pc').value;x.lineWidth=u*.2;
+ const dot=(a,b,r)=>{x.beginPath();x.arc(a,b,r,0,7);x.fill()};let q=7;const rnd=()=>(q=q*16807%2147483647)/2147483647;
+ if(p==='dots')for(let i=0;i<=12;i++)for(let j=0;j<=12;j++)dot(i*u,j*u,u*.18);
+ if(p==='stripes')for(let i=-12;i<24;i+=2){x.beginPath();x.moveTo(i*u,0);x.lineTo((i+1)*u,0);x.lineTo((i-11)*u,n);x.lineTo((i-12)*u,n);x.fill()}
+ if(p==='grid')for(let i=0;i<=12;i++){x.fillRect(i*u,0,u*.08,n);x.fillRect(0,i*u,n,u*.08)}
+ if(p==='checker')for(let i=0;i<12;i++)for(let j=0;j<12;j++)if((i+j)%2)x.fillRect(i*u,j*u,u,u);
+ if(p==='rays')for(let i=0;i<16;i++){x.beginPath();x.moveTo(n/2,n/2);x.arc(n/2,n/2,n,i*Math.PI/8,i*Math.PI/8+Math.PI/16);x.fill()}
+ if(p==='rings')for(let i=1;i<9;i++){x.beginPath();x.arc(n/2,n/2,i*u,0,7);x.stroke()}
+ if(p==='waves')for(let j=0;j<=13;j++){x.beginPath();for(let i=0;i<=96;i++)x.lineTo(i*n/96,j*u+Math.sin(i*Math.PI/8)*u*.3);x.stroke()}
+ if(p==='bubbles')for(let i=0;i<24;i++){x.globalAlpha=$('pa').value/100*rnd();dot(rnd()*n,rnd()*n,u*(.3+rnd()))}
+ if(p==='confetti')for(let i=0;i<70;i++){x.save();x.translate(rnd()*n,rnd()*n);x.rotate(rnd()*6);x.fillStyle=['#ffd166','#ef476f','#06d6a0',$('pc').value][i%4];x.fillRect(0,0,u*.45,u*.16);x.restore()}
+ if(p==='hearts'||p==='stars'||p==='hexes')for(let i=0;i<=6;i++)for(let j=0;j<=6;j++){x.save();x.translate(i*u*2+(j%2)*u,j*u*2);x.scale(u*.55,u*.55);x.beginPath();shp(x,p==='hearts'?'heart':p==='stars'?'star':'hex');if(p==='hexes'){x.lineWidth=.15;x.stroke()}else x.fill();x.restore()}
+ if(p==='spiral'){x.beginPath();for(let i=0;i<600;i++){const a=i/14,q=i*n/800;x.lineTo(n/2+q*Math.cos(a),n/2+q*Math.sin(a))}x.stroke()}
+ if(p==='blobs')for(let i=0;i<6;i++){const a=rnd()*n,b=rnd()*n,g=x.createRadialGradient(a,b,0,a,b,n*.35);g.addColorStop(0,['#ff4d8d','#ffd166','#06d6a0',$('pc').value][i%4]);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,n,n)}
+ if(p==='gloss'){x.beginPath();x.ellipse(n/2,n*.1,n*.7,n*.35,0,0,7);x.fill()}x.restore()}
+function adjust(x,n){const h=$('hue').value*Math.PI/180,sa=$('sat').value/100;if(!h&&sa===1)return;const d=x.getImageData(0,0,n,n),p=d.data,c=Math.cos(h),s=Math.sin(h);
+ for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],Y=.299*r+.587*g+.114*b,I=.596*r-.274*g-.322*b,Q=.211*r-.523*g+.312*b,i2=(I*c-Q*s)*sa,q2=(I*s+Q*c)*sa;p[i]=Y+.956*i2+.621*q2;p[i+1]=Y-.272*i2-.647*q2;p[i+2]=Y-1.106*i2+1.703*q2}x.putImageData(d,0,0)}
+function bgL(n){const c=mk(n),x=c.getContext('2d'),t=$('bgType').value,a=$('bg1').value,b=$('bg2').value;x.fillStyle=a;
+ if(t==='grad'||t==='vert'||t==='radial'){const g=t==='radial'?x.createRadialGradient(n/2,n*.4,0,n/2,n/2,n*.6):x.createLinearGradient(0,0,t==='vert'?0:n,n);g.addColorStop(.15,a);g.addColorStop(.85,b);x.fillStyle=g}
+ x.fillRect(0,0,n,n);if(t==='split'){x.fillStyle=b;x.beginPath();x.moveTo(n,0);x.lineTo(n,n);x.lineTo(0,n);x.fill()}
+ if(t==='img'&&imgs.bg){const i=imgs.bg,w=i.width||512,h=i.height||512,r=n/Math.min(w,h);x.drawImage(i,(n-w*r)/2,(n-h*r)/2,w*r,h*r)}
+ pattern(x,n);adjust(x,n);
+ if(+$('vig').value){const g=x.createRadialGradient(n/2,n/2,n*.15,n/2,n/2,n*.5);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${$('vig').value/100})`);x.fillStyle=g;x.fillRect(0,0,n,n)}
+ if(+$('dim').value){x.fillStyle=`rgba(0,0,0,${$('dim').value/100})`;x.fillRect(0,0,n,n)}return c}
+const isFlat=()=>$('bgType').value==='solid'&&!$('pat').value&&!+$('vig').value&&!+$('dim').value&&!+$('hue').value&&+$('sat').value===100;
+const monoColors=()=>$('theme').value==='custom'?[$('mbg').value,$('mfg').value]:$('theme').value.split(',');
+function monoL(n,color){const keep=color!==undefined&&$('mkeep').checked&&$('shape').value==='file'&&!!imgs.mono;color=color||'#fff';let art=monoBase(n,keep);const fx=$('mfx').value,a=$('mfa').value/100;
+ const rt=mk(n),y=rt.getContext('2d');y.translate(n/2,n/2);y.rotate($('mrot').value*Math.PI/180);y.drawImage(art,-n/2,-n/2);art=rt;
+ const c=mk(n),x=c.getContext('2d'),around=(m)=>{for(let i=0;i<32;i++){const q=i*Math.PI/16;x.drawImage(art,m*Math.cos(q),m*Math.sin(q))}};
+ if(fx==='outline')around(n*.025*a);
+ else if(fx==='line'){around(n*.02*a);x.globalCompositeOperation='destination-out';x.drawImage(art,0,0);x.globalCompositeOperation='source-over'}
+ else{if(fx==='shadow'){x.globalAlpha=.35;const u=mk(n),z=u.getContext('2d');for(let i=Math.round(n*.2*a);i>0;i--)z.drawImage(art,i,i);x.drawImage(u,0,0);x.globalAlpha=1}
+  if(fx==='glow'){x.save();x.shadowColor='#fff';x.shadowBlur=n*.12*a;x.drawImage(art,0,0);x.drawImage(art,0,0);x.restore()}
+  if(fx==='cut'){x.beginPath();x.arc(n/2,n/2,n*.29,0,7);x.fill();x.globalCompositeOperation='destination-out'}
+  x.drawImage(art,0,0);x.globalCompositeOperation='source-over';
+  if(fx==='ring'){x.lineWidth=n*(.01+.025*a);x.beginPath();x.arc(n/2,n/2,n*.28,0,7);x.stroke()}
+  if(fx==='stripes'){x.globalCompositeOperation='destination-out';for(let i=0;i<n;i+=n/36)x.fillRect(0,i,n,n/36*a*.7)}}
+ if(!keep){x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,n,n)}return c}
+function monoBase(n,keep,color='#fff'){const c=mk(n),x=c.getContext('2d'),s=$('shape').value,sc=+$('mscale').value;
+ if(s==='fg'||s.startsWith('lum')){const src=$('fgSrc').value;if(!imgs.fg&&src!=='text')shape(x,n,src,$('fgColor').value,sc);else place(x,n,imgs.fg,$('txt').value,$('fgColor').value,sc);
+  if(s!=='fg'){const d=x.getImageData(0,0,n,n),p=d.data,t=+$('th').value;for(let i=0;i<p.length;i+=4){const l=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];if(s==='lumL'?l<t:l>=t)p[i+3]=0}x.putImageData(d,0,0)}}
+ else if(s==='file'){if(imgs.mono)place(x,n,keep?imgs.mono:cut(imgs.mono),'','',sc)}
+ else if(s==='text')place(x,n,null,$('mtxt').value,'#fff',sc);
+ else shape(x,n,s,'#fff',sc);
+ if(!keep){x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,n,n)}return c}
+function dbgL(n){const c=mk(n),x=c.getContext('2d');x.fillStyle=$('dbg').value;x.fillRect(0,0,n,n);return c}
+function dfgL(n){const c=mk(n),x=c.getContext('2d');x.drawImage(fgL(n),0,0);if($('dfg').value){x.globalCompositeOperation='source-in';x.fillStyle=$('dtint').value;x.fillRect(0,0,n,n)}return c}
+function path(x,k,n){const h=n/2;x.beginPath();
+ if(k==='soft'){x.roundRect(0,0,n,n,n*.36);return}if(k.startsWith('drop-')){const c=[h,h,h,h];c[{tl:0,tr:1,bl:3}[k.slice(5)]]=n*.1;x.roundRect(0,0,n,n,c);x.closePath();return}
+ if(['hex','oct','shield','flower','pent','diamond','heart','star6','cookie','clover','leaf','arch','burst'].includes(k)){x.save();x.translate(h,h);x.scale(h,h);shp(x,k);x.restore();return}
+ if(k==='circle')x.arc(h,h,h,0,7);else if(k==='round')x.roundRect(0,0,n,n,n*.22);else if(k==='rect')x.rect(0,0,n,n);else if(k==='square')x.roundRect(0,0,n,n,n*.08);
+ else if(k==='drop')x.roundRect(0,0,n,n,[h,h,n*.1,h]);
+ else{for(let i=0;i<=100;i++){const a=i/100*2*Math.PI,c=Math.cos(a),s=Math.sin(a);x.lineTo(h+h*Math.sign(c)*Math.abs(c)**.5,h+h*Math.sign(s)*Math.abs(s)**.5)}}x.closePath()}
+// recorta el área visible de 72dp y aplica la máscara
+function icon(n,k,layers,pad=0){const c=mk(n),x=c.getContext('2d'),m=n*(1-2*pad),full=Math.round(m*1.5);x.translate(n*pad,n*pad);path(x,k,m);x.clip();for(const f of layers)x.drawImage(f(full),(m-full)/2,(m-full)/2);return c}
+const allShapes=()=>[...$('launch').options].map(o=>[o.value,o.text]);
+function pickers(box,bg,fg){const el=$(box);el.textContent='';for(const [k,t] of allShapes()){const b=document.createElement('button'),f=document.createElement('figure'),l=document.createElement('figcaption');b.type='button';b.className='pick';b.setAttribute('aria-pressed',k===$('launch').value);l.textContent=t;f.append(icon(144,k,[()=>bg,()=>fg]),l);b.append(f);b.onclick=()=>{$('launch').value=k;draw()};el.append(b)}}
+function fig(box,c,t){const f=document.createElement('figure'),l=document.createElement('figcaption');l.textContent=t;f.append(c,l);$(box).append(f)}
+function themed(n,k){const [a,b]=monoColors();return icon(n,k,[m=>{const c=mk(m),x=c.getContext('2d');x.fillStyle=a;x.fillRect(0,0,m,m);return c},m=>monoL(m,b)])}
+function home(){const m=$('hmode').value,k=$('launch').value,box=$('home');box.textContent='';box.style.background=m==='orig'?'linear-gradient(160deg,#5b86c4,#8a5fa8)':'linear-gradient(160deg,#1b2433,#08090d)';const [a,b]=monoColors(),on=$('mono').checked;
+ [['Notas','square','#e0a100'],['Clima','drop2','#2386d1'],['Música','play','#c0398b'],['Salud','heart','#d64545'],['Mapas','diamond','#2f9e63'],null,['Tareas','check','#6a55c9'],['Energía','bolt','#e36b24'],['Noche','moon','#34437a'],['Juegos','star','#1f9c9c'],['Fotos','flower','#b8567a'],['Seguro','shield','#556b78']].forEach(o=>{let c;
+  if(!o)c=m==='mono'&&on?themed(144,k):icon(144,k,m==='dark'&&$('dark').checked?[dbgL,dfgL]:[bgL,fgL]);
+  else{const bg=m==='mono'?a:m==='dark'?'#171c24':o[2],fg=m==='mono'?b:m==='dark'?o[2]:'#ffffff';c=icon(144,k,[n=>{const q=mk(n),x=q.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,n,n);x.translate(n/2,n/2);x.scale(n*.17,n*.17);x.beginPath();shp(x,o[1]);x.fillStyle=fg;x.fill();return q}])}
+  fig('home',c,o?o[0]:$('hname').value)})}
+// caché: cada capa se calcula una sola vez por cambio
+const memo=new Map(),cached=(name,fn)=>(n,c)=>{const k=name+n+'|'+c;let v=memo.get(k);if(!v){v=fn(n,c);memo.set(k,v)}return v};
+bgL=cached('bg',bgL);fgL=cached('fg',fgL);dbgL=cached('dbg',dbgL);dfgL=cached('dfg',dfgL);monoL=cached('mono',monoL);
+const parts={
+ home:()=>home(),
+ layers:()=>{const k=$('launch').value;$('layers').textContent='';fig('layers',icon(144,k,[bgL,fgL]),'Launcher');fig('layers',icon(144,'rect',[bgL]),'Fondo');fig('layers',icon(144,'rect',[fgL]),'Icono sin fondo')},
+ cmp:()=>{const k=$('launch').value;$('cmp').textContent='';fig('cmp',icon(144,k,[bgL,fgL]),'Original');if($('dark').checked)fig('cmp',icon(144,k,[dbgL,dfgL]),'Oscuro');if($('mono').checked)fig('cmp',themed(144,k),'Monocromo')},
+ prev:()=>pickers('prev',bgL(216),fgL(216)),
+ monoPrev:()=>{$('monoPrev').textContent='';if(!$('mono').checked)return;const q=mk(216),z=q.getContext('2d');z.fillStyle=monoColors()[0];z.fillRect(0,0,216,216);pickers('monoPrev',q,monoL(216,monoColors()[1]))}};
+// solo se dibujan las vistas que están en pantalla
+const dirty=new Set(),seen=new Set();let timer,busy=false;
+function flush(){if(busy)return;const id=[...dirty].find(i=>seen.has(i));if(!id)return;dirty.delete(id);parts[id]();timer=setTimeout(flush,16)}
+function schedule(ms){clearTimeout(timer);timer=setTimeout(flush,ms)}
+if(window.IntersectionObserver){const io=new IntersectionObserver(list=>{for(const e of list){const id=e.target.id;e.isIntersecting?seen.add(id):seen.delete(id)}schedule(60)},{rootMargin:'200px'});for(const id in parts)io.observe($(id))}else for(const id in parts)seen.add(id);
+function draw(){memo.clear();document.querySelectorAll('.sl').forEach(d=>d.querySelector('output').textContent=d.querySelector('input').value);
+ const e=$('editor').getContext('2d');e.clearRect(0,0,432,432);e.drawImage(bgL(432),0,0);e.drawImage(fgL(432),0,0);
+ if($('guides').checked){e.lineWidth=2;e.strokeStyle='rgba(255,255,255,.9)';e.setLineDash([8,6]);e.beginPath();e.arc(216,216,132,0,7);e.stroke();e.strokeRect(72,72,288,288)}e.setLineDash([]);
+ $('chosen').textContent='Elegida: '+$('launch').selectedOptions[0].text;const on=$('mono').checked;$('monoOpts').hidden=$('monoPrevBox').hidden=!on;
+ for(const id in parts)dirty.add(id);schedule(180)}
+$('preset').addEventListener('input',e=>{if(!e.target.value)return;[$('bg1').value,$('bg2').value]=e.target.value.split(',');$('bgType').value='grad'});
+document.querySelectorAll('input:not([type=file]),select').forEach(i=>i.addEventListener('input',later));
+$('fill').onclick=()=>{$('scale').value=100;$('ox').value=$('oy').value=0;draw()};
+let pend=0;function later(){if(!pend)pend=requestAnimationFrame(()=>{pend=0;draw()})}
+const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function zip(files){const parts=[],cen=[];let off=0;const hdr=a=>{const b=[];for(const [v,s] of a)for(let i=0;i<s;i++)b.push(v>>>8*i&255);return new Uint8Array(b)};
+ for(const [name,d] of files){const nm=new TextEncoder().encode(name);let c=~0;for(const v of d)c=T[(c^v)&255]^(c>>>8);c=~c>>>0;
+  const com=[[20,2],[0,2],[0,2],[0,2],[33,2],[c,4],[d.length,4],[d.length,4],[nm.length,2],[0,2]];
+  const l=hdr([[0x04034b50,4],...com]);parts.push(l,nm,d);cen.push(hdr([[0x02014b50,4],[20,2],...com,[0,2],[0,2],[0,2],[0,4],[off,4]]),nm);off+=l.length+nm.length+d.length}
+ const size=cen.reduce((s,a)=>s+a.length,0);return new Blob([...parts,...cen,hdr([[0x06054b50,4],[0,4],[files.length,2],[files.length,2],[size,4],[off,4],[0,2]])],{type:'application/zip'})}
+const png=c=>new Promise(r=>c.toBlob(async b=>r(new Uint8Array(await b.arrayBuffer()))));
+const enc=s=>new TextEncoder().encode(s);
+const crc=d=>{let c=~0;for(const v of d)c=T[(c^v)&255]^(c>>>8);return~c>>>0};
+async function rgb(c){const w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data,raw=new Uint8Array(h*(w*3+1));let o=0;
+ for(let y=0;y<h;y++){o++;for(let x=0;x<w;x++){const i=(y*w+x)*4,a=p[i+3]/255;for(let j=0;j<3;j++)raw[o++]=Math.round(p[i+j]*a)}}
+ const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+ const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255],chunk=(t,d)=>{const b=new Uint8Array([...enc(t),0]).slice(0,4),body=new Uint8Array(4+d.length);body.set(b);body.set(d,4);return[new Uint8Array(be(d.length)),body,new Uint8Array(be(crc(body)))]};
+ return new Uint8Array(await new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),...chunk('IHDR',new Uint8Array([...be(w),...be(h),8,2,0,0,0])),...chunk('IDAT',z),...chunk('IEND',new Uint8Array(0))]).arrayBuffer())}
+// cuadrado completo: área visible de 72dp sin máscara
+const full=(n,l=[bgL,fgL])=>icon(n,'rect',l);
+async function android(f){const mono=$('mono').checked,round=$('round').checked,dark=$('dark').checked,solid=isFlat(),R='android/app/src/main/res/',tint=dark&&$('dfg').value;
+ const color=v=>enc(`<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${v}</color>\n</resources>\n`);
+ for(const [d,k] of [['mdpi',1],['hdpi',1.5],['xhdpi',2],['xxhdpi',3],['xxxhdpi',4]]){const p=`${R}mipmap-${d}/ic_launcher`,q=`${R}mipmap-night-${d}/ic_launcher`,n=108*k,l=48*k,sh=$('launch').value;
+  f.push([p+'_foreground.png',await png(fgL(n))],[p+'_background.png',await png(bgL(n))]);if(mono)f.push([p+'_monochrome.png',await png(monoL(n))]);
+  f.push([p+'.png',await png(icon(l,sh,[bgL,fgL],1/24))]);if(round)f.push([p+'_round.png',await png(icon(l,'circle',[bgL,fgL],1/24))]);
+  if(dark){f.push([q+'.png',await png(icon(l,sh,[dbgL,dfgL],1/24))]);if(round)f.push([q+'_round.png',await png(icon(l,'circle',[dbgL,dfgL],1/24))]);if(tint)f.push([q+'_foreground.png',await png(dfgL(n))]);if(!solid)f.push([q+'_background.png',await png(dbgL(n))])}}
+ const xml=`<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="${solid?'@color':'@mipmap'}/ic_launcher_background" />\n    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n${mono?'    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />\n':''}</adaptive-icon>\n`;
+ f.push([R+'mipmap-anydpi-v26/ic_launcher.xml',enc(xml)]);if(round)f.push([R+'mipmap-anydpi-v26/ic_launcher_round.xml',enc(xml)]);
+ if(solid){f.push([R+'values/ic_launcher_background.xml',color($('bg1').value)]);if(dark)f.push([R+'values-night/ic_launcher_background.xml',color($('dbg').value)])}
+ f.push(['forma/launcher-'+$('launch').value+'-1024.png',await png(icon(1024,$('launch').value,[bgL,fgL]))])}
+async function play(f){f.push(['google-play/icono-512.png',await png(full(512))]);const c=mk(1);c.width=1024;c.height=500;const x=c.getContext('2d');x.drawImage(bgL(1024),0,-262);x.drawImage(fgL(750),137,-125);f.push(['google-play/grafico-destacado-1024x500.png',await rgb(c)])}
+async function ios(f){const D='ios/AppIcon.appiconset/',images=[{filename:'icon-1024.png',idiom:'universal',platform:'ios',size:'1024x1024'}];f.push([D+'icon-1024.png',await rgb(full(1024))]);
+ const extra=async(name,value,data)=>{f.push([D+name,data]);images.push({appearances:[{appearance:'luminosity',value}],filename:name,idiom:'universal',platform:'ios',size:'1024x1024'})};
+ if($('dark').checked)await extra('icon-dark-1024.png','dark',await png(full(1024,[dfgL])));
+ if($('mono').checked)await extra('icon-tinted-1024.png','tinted',await rgb(full(1024,[n=>monoL(n)])));
+ f.push([D+'Contents.json',enc(JSON.stringify({images,info:{author:'xcode',version:1}},null,2))]);
+ for(const n of [20,29,40,58,60,76,80,87,120,152,167,180])f.push([`ios/tamanos-sueltos/icon-${n}.png`,await rgb(full(n))])}
+async function web(f){const sh=$('launch').value;for(const n of [16,32,48,192,512])f.push([`web/icon-${n}.png`,await png(icon(n,sh,[bgL,fgL]))]);
+ f.push(['web/apple-touch-icon.png',await rgb(full(180))],['web/icon-maskable-512.png',await png(full(512))]);
+ if($('dark').checked)f.push(['web/icon-dark-32.png',await png(icon(32,sh,[dbgL,dfgL]))]);
+ f.push(['web/manifest.webmanifest',enc(JSON.stringify({name:'Mi app',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'},{src:'icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]},null,2))]);
+ const dk=$('dark').checked?'\n<link rel="icon" href="icon-dark-32.png" sizes="32x32" media="(prefers-color-scheme: dark)">':'';
+ f.push(['web/index.html',enc(`<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Mi app</title>\n<link rel="icon" href="icon-32.png" sizes="32x32">${dk}\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n</head>\n<body>\n<img src="icon-192.png" alt="Icono de mi app" width="192" height="192">\n</body>\n</html>\n`)])}
+let pack='d';
+async function main5(f){const D='iconos-principales/',sh=$('launch').value,P=pack,add=async(n,c,op)=>f.push([D+n+'-1024.png',await(op?rgb(c):png(c))]);
+ if(P==='d')await add('01-icono-original',icon(1024,sh,[bgL,fgL]));
+ if(P!=='b')await add('02-icono-sin-fondo',full(1024,[fgL]));
+ if(P==='b')await add('01-icono-original',icon(1024,sh,[bgL,fgL]));else await add('03-icono-con-fondo',full(1024),true);
+ if($('mono').checked){await add('04-icono-monocromo',full(1024,[n=>monoL(n,monoColors()[1])]));await add('extras/monocromo-vista-color',themed(1024,sh))}
+ if($('round').checked)await add('05-icono-redondo',icon(1024,'circle',[bgL,fgL]));
+ if(P==='a'||P==='b')await add('fondo',full(1024,[bgL]),true);else if(P==='d')await add('extras/solo-fondo',full(1024,[bgL]),true)}
+const blobOf=async(c,t)=>{const b=await new Promise(q=>c.toBlob(q,t,.95));return b&&b.type===t?new Uint8Array(await b.arrayBuffer()):null};
+async function others(f){const sh=$('launch').value,D='otros-formatos/',c=icon(1024,sh,[bgL,fgL]);
+ const w=await blobOf(c,'image/webp');if(w)f.push([D+'webp/icono-1024.webp',w]);const j=await blobOf(full(1024),'image/jpeg');if(j)f.push([D+'jpg/icono-1024.jpg',j]);
+ for(const n of [48,72,96,144,192,256,512,1024,2048])f.push([`resoluciones/${n}x${n}/icono-${n}.png`,await png(icon(n,sh,[bgL,fgL]))]);
+ const list=[];for(const n of [16,32,48,256])list.push([n,await png(icon(n,sh,[bgL,fgL]))]);let off=6+16*list.length;const h=[0,0,1,0,list.length,0],le=(v,k)=>[...Array(k)].map((_,i)=>v>>>8*i&255);
+ for(const [n,d] of list){h.push(n%256,n%256,0,0,1,0,32,0,...le(d.length,4),...le(off,4));off+=d.length}
+ f.push([D+'ico/favicon.ico',new Uint8Array(await new Blob([new Uint8Array(h),...list.map(l=>l[1])]).arrayBuffer())])}
+function guide(f){const round=$('round').checked,attr='android:icon="@mipmap/ic_launcher"'+(round?'\n        android:roundIcon="@mipmap/ic_launcher_round"':'');
+ if($('xA').checked){f.push(['android/AndroidManifest-fragmento.xml',enc(`<?xml version="1.0" encoding="utf-8"?>\n<!-- Copia estos atributos en la etiqueta application de tu AndroidManifest.xml -->\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application\n        ${attr} />\n</manifest>\n`)]);
+  const dirs=['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'];
+  f.push(['android/limpiar-webp.sh',enc('#!/bin/sh\n# Ejecutar en la raiz del proyecto\n'+dirs.map(d=>`rm -f app/src/main/res/mipmap-${d}/ic_launcher*.webp`).join('\n')+'\n')],['android/limpiar-webp.bat',enc('@echo off\r\nrem Ejecutar en la raiz del proyecto\r\n'+dirs.map(d=>`del /q app\\src\\main\\res\\mipmap-${d}\\ic_launcher*.webp`).join('\r\n')+'\r\n')])}
+ f.push(['LEEME.txt',enc(`COMO INSTALAR EN ANDROID STUDIO\n1. Copia la carpeta android/app sobre la carpeta app de tu proyecto y acepta combinar/reemplazar.\n2. Borra los iconos antiguos ic_launcher*.webp de las carpetas mipmap (o ejecuta limpiar-webp desde la raiz del proyecto). Si no, habra error de recursos duplicados.\n3. En AndroidManifest.xml, dentro de application:\n        ${attr}\n   Los proyectos nuevos normalmente ya lo traen.\n\nLos XML adaptativos estan en app/src/main/res/mipmap-anydpi-v26.\niOS: arrastra ios/AppIcon.appiconset dentro de Assets.xcassets (reemplaza el existente).\n`)])}
+async function build(){const f=[];busy=true;try{const todo=[['x5',main5],['xA',android],['xP',play],['xI',ios],['xW',web],['xO',others]].filter(t=>$(t[0]).checked);let i=0;for(const [,fn] of todo){$('msg').textContent=`Generando… ${Math.round(i++/todo.length*100)}%`;memo.clear();await new Promise(q=>setTimeout(q,30));await fn(f)}}finally{memo.clear();busy=false;schedule(100)}if(!f.length)throw Error('vacío');guide(f);return zip(f)}
+// Barras seguras: solo cambian con arrastre horizontal claro o con − / +
+document.querySelectorAll('input[type=range]').forEach(i=>{const row=document.createElement('div'),trk=document.createElement('div'),out=document.createElement('output'),name=i.labels[0]?i.labels[0].textContent:i.id;row.className='sl';trk.className='trk';
+ const set=v=>{const old=i.value;i.value=v;if(i.value!==old)i.dispatchEvent(new Event('input',{bubbles:true}));out.textContent=i.value};
+ const btn=(t,d,l)=>{const b=document.createElement('button');b.type='button';b.className='alt';b.textContent=t;b.setAttribute('aria-label',l+' '+name);b.onclick=()=>set(+i.value+d);return b};
+ i.before(row);trk.append(i);row.append(btn('−',-1,'Bajar'),trk,btn('+',1,'Subir'),out);
+ let g=null;
+ trk.onpointerdown=e=>{if(!e.isPrimary||e.button>0)return;g={id:e.pointerId,x:e.clientX,y:e.clientY,v:+i.value,on:false}};
+ trk.onpointermove=e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.on){if(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx)/2){g=null;return}if(Math.abs(dx)<12)return;g.on=true;g.x=e.clientX;trk.setPointerCapture(g.id);return}
+  set(Math.round(g.v+dx/trk.clientWidth*(i.max-i.min)))};
+ trk.onpointerup=()=>g=null;trk.onpointercancel=()=>{if(g&&g.on)set(g.v);g=null}});
+$('go').onclick=()=>$('descargas').scrollIntoView({behavior:'smooth'});
+draw();
+(async()=>{const dl=window.claude?await window.claude.use('downloads'):null;
+ const local=!window.claude;if(!dl&&!local){$('msg').textContent='La descarga no está disponible en esta vista. Abre la página en Chrome o en una computadora.';return}
+ const btns=[...document.querySelectorAll('.pk')];
+ btns.forEach(bt=>{bt.disabled=false;bt.onclick=async()=>{const P=bt.dataset.p,say=t=>$('msg').textContent=t,old=[$('mono').checked,$('round').checked];
+  if(!['x5','xA','xP','xI','xW','xO'].some(i=>$(i).checked))return say('Marca al menos una plataforma.');
+  const wantMono=P==='b'||P==='d';if(wantMono&&$('shape').value==='file'&&!imgs.mono)return say('Sube la imagen para el monocromo o elige otra forma.');
+  say('Generando… puede tardar un minuto.');document.querySelector('main').inert=true;bt.classList.add('busy');let data;
+  try{pack=P;$('mono').checked=wantMono;$('round').checked=P==='c'||P==='d';await new Promise(q=>setTimeout(q,50));data=await build()}
+  catch(e){say('No se pudo generar el ZIP.')}finally{$('mono').checked=old[0];$('round').checked=old[1];document.querySelector('main').inert=false;bt.classList.remove('busy')}
+  if(!data)return;const filename=`iconos-${{a:'basico',b:'monocromo',c:'redondo',d:'completo'}[P]}.zip`;
+  try{if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}say('ZIP generado.')}catch(e){say(({host_unavailable:'Esta app no puede guardar archivos. Abre la página en el navegador (Chrome) o en una computadora y descarga ahí.',declined:'Cancelaste la descarga. Toca el botón otra vez.',rate_limited:'Espera unos segundos y vuelve a tocar el botón.',too_large:'El ZIP es demasiado grande: desmarca algunas carpetas.'})[e&&e.code]||'No se guardó el archivo. Inténtalo de nuevo o abre la página en Chrome.')}}})})();
+function reset(sec){sec.querySelectorAll('input,select').forEach(e=>{if(e.type==='file'){e.value='';e.onchange({target:e})}else if(e.type==='checkbox')e.checked=e.defaultChecked;else if(e.tagName==='SELECT'){const i=[...e.options].findIndex(o=>o.defaultSelected);e.selectedIndex=Math.max(0,i)}else e.value=e.defaultValue});
+ if(sec.querySelector('#fgFile'))$('fgInfo').textContent='Acepta PNG, JPG, WebP, SVG, GIF o XML (vector de Android).';$('msg').textContent='';later()}
+const secs=[...document.querySelectorAll('section')];
+secs.forEach(sec=>{if(!sec.querySelector('input,select')||sec.id==='descargas')return;const b=document.createElement('button');b.type='button';b.className='rs';b.textContent='Restablecer esta sección';b.onclick=()=>reset(sec);sec.append(b)});
+let armed=0;$('all').onclick=e=>{const b=e.currentTarget,off=()=>{clearTimeout(armed);armed=0;b.textContent='Restablecer todo'};if(armed){off();secs.forEach(reset)}else{b.textContent='Toca otra vez para borrar todo';armed=setTimeout(off,4000)}};
+</script></body></html>
